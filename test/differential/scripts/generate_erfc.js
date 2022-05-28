@@ -39,29 +39,22 @@ var __importStar =
     __setModuleDefault(result, mod)
     return result
   }
+var __importDefault =
+  (this && this.__importDefault) ||
+  function (mod) {
+    return mod && mod.__esModule ? mod : { default: mod }
+  }
 exports.__esModule = true
 var fs = __importStar(require('fs'))
 var ethers_1 = require('ethers')
 var utils_1 = require('ethers/lib/utils')
-var erfc = function (x) {
-  var z = Math.abs(x)
-  var t = 1 / (1 + z / 2)
-  var r =
-    t *
-    Math.exp(
-      -z * z -
-        1.26551223 +
-        t *
-          (1.00002368 +
-            t *
-              (0.37409196 +
-                t *
-                  (0.09678418 +
-                    t *
-                      (-0.18628806 +
-                        t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277))))))))
-    )
-  return x >= 0 ? r : 2 - r
+var gaussian_extended_1 = require('../../utils/gaussian-extended')
+var gaussian_1 = __importDefault(require('gaussian'))
+var cdf = function (x) {
+  return (0, gaussian_1['default'])(0, 1).cdf(x)
+}
+var ppf = function (x) {
+  return (0, gaussian_1['default'])(0, 1).ppf(x)
 }
 function parse(x) {
   return (0, utils_1.parseEther)(x.toString())._hex
@@ -69,20 +62,77 @@ function parse(x) {
 function format(x) {
   return +(0, utils_1.formatEther)(x)
 }
-var data = []
+var DIFFERENTIAL_FUNCTIONS = ['erfc', 'ierfc', 'cdf', 'pdf']
+var COMPUTE_FN_INPUTS = {
+  erfc: function (x) {
+    if (typeof x === 'undefined') throw new Error('Value '.concat(x, ' is undefined'))
+    return (0, utils_1.parseEther)(Math.floor((Math.random() * x) % 2).toString())._hex
+  },
+}
+var COMPUTE_FN_OUTPUTS = {
+  erfc: function (x) {
+    return parse((0, gaussian_extended_1.erfc)(format(x)))
+  },
+}
+COMPUTE_FN_INPUTS['erfc'].bind(COMPUTE_FN_INPUTS)
+COMPUTE_FN_OUTPUTS['erfc'].bind(COMPUTE_FN_OUTPUTS)
+var DEFAULT_START_INDEX = 1
+var DEFAULT_END_INDEX = 130
+var DEFAULT_ENCODING_TYPE = ['int256[129]']
+var encode = function (data) {
+  return ethers_1.ethers.utils.defaultAbiCoder.encode(DEFAULT_ENCODING_TYPE, [data])
+}
+function writeInput(data, key) {
+  if (!fs.existsSync('../data/'.concat(key, '/'))) {
+    fs.mkdirSync('../data/'.concat(key, '/'))
+  }
+  fs.writeFileSync('../data/'.concat(key, '/input'), data)
+}
+function writeOutput(data, key) {
+  if (!fs.existsSync('../data/'.concat(key, '/'))) {
+    fs.mkdirSync('../data/'.concat(key, '/'))
+  }
+  fs.writeFileSync('../data/'.concat(key, '/output'), data)
+}
+function checkSynced() {
+  if (!fs.existsSync('../data/')) {
+    fs.mkdirSync('../data/')
+  }
+}
+checkSynced()
+for (var i in DIFFERENTIAL_FUNCTIONS) {
+  var key = DIFFERENTIAL_FUNCTIONS[i]
+  if (!(key in COMPUTE_FN_INPUTS)) continue
+  if (!(key in COMPUTE_FN_OUTPUTS)) continue
+  var inputs = []
+  var outputs = []
+  for (var i_1 = DEFAULT_START_INDEX; i_1 < DEFAULT_END_INDEX; ++i_1) {
+    var inputFunction = COMPUTE_FN_INPUTS[key]
+    var outputFunction = COMPUTE_FN_OUTPUTS[key]
+    var input = inputFunction(i_1)
+    var output = outputFunction(input)
+    inputs.push(input)
+    outputs.push(output)
+  }
+  var encodedIn = encode(inputs)
+  var encodedOut = encode(outputs)
+  writeInput(encodedIn, key)
+  writeOutput(encodedOut, key)
+}
+/* var data: string[] = []
 for (var i = 1; i < 130; ++i) {
-  var random = (Math.random() * i) % 2
-  var input = (0, utils_1.parseEther)(Math.floor(random).toString())
+  const random = (Math.random() * i) % 2
+  const input = parseEther(Math.floor(random).toString())
   data.push(input._hex)
 }
-var outputData = data.map(function (b) {
-  return parse(erfc(format(b)))
-})
-var encodedOutputs = ethers_1.ethers.utils.defaultAbiCoder.encode(['int256[129]'], [outputData])
+var outputData = data.map((b) => parse(erfc(format(b))))
+
+const encodedOutputs = ethers.utils.defaultAbiCoder.encode(['int256[129]'], [outputData])
 process.stdout.write(encodedOutputs)
-var encodedInputs = ethers_1.ethers.utils.defaultAbiCoder.encode(['int256[129]'], [data])
+
+const encodedInputs = ethers.utils.defaultAbiCoder.encode(['int256[129]'], [data])
 if (!fs.existsSync('../data/')) {
   fs.mkdirSync('../data/')
 }
 fs.writeFileSync('../data/output', encodedOutputs)
-fs.writeFileSync('../data/input', encodedInputs)
+fs.writeFileSync('../data/input', encodedInputs) */
